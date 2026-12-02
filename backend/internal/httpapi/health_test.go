@@ -9,10 +9,10 @@ import (
 
 func TestHealthEndpoints(t *testing.T) {
 	tests := []struct {
-		name string
-		path string
+		name  string
+		path  string
 		check ReadyCheck
-		want int
+		want  int
 	}{
 		{name: "liveness", path: "/healthz", want: http.StatusOK},
 		{name: "ready", path: "/readyz", check: func() error { return nil }, want: http.StatusOK},
