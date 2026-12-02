@@ -25,6 +25,23 @@ func TestHealthEndpoints(t *testing.T) {
 			if rec.Code != tt.want {
 				t.Fatalf("status = %d, want %d", rec.Code, tt.want)
 			}
+			if requestID := rec.Header().Get(requestIDHeader); len(requestID) != 32 {
+				t.Errorf("X-Request-ID length = %d, want 32", len(requestID))
+			}
 		})
+	}
+}
+
+func TestRequestIDsAreUnique(t *testing.T) {
+	router := NewRouter(nil)
+	ids := map[string]bool{}
+	for i := 0; i < 2; i++ {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+		id := rec.Header().Get(requestIDHeader)
+		if ids[id] {
+			t.Fatalf("duplicate request ID %q", id)
+		}
+		ids[id] = true
 	}
 }
