@@ -6,10 +6,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-type Pinger interface {
-	Ping(ctx interface{ Done() <-chan struct{} }) error
-}
-
 // ReadyCheck is kept small so readiness behavior can be tested without a real database.
 type ReadyCheck func() error
 
