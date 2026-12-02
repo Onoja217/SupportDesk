@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -17,22 +17,30 @@ import (
 )
 
 func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	slog.SetDefault(logger)
+
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatal(err)
+		logger.Error("load configuration", "error", err)
+		os.Exit(1)
 	}
 
 	startupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
 	pool, err := pgxpool.New(startupCtx, cfg.DatabaseURL)
 	if err != nil {
-		log.Fatalf("create database pool: %v", err)
+		cancel()
+		logger.Error("create database pool", "error", err)
+		os.Exit(1)
 	}
-	defer pool.Close()
-
 	if err := pool.Ping(startupCtx); err != nil {
-		log.Fatalf("database is unavailable: %v", err)
+		cancel()
+		pool.Close()
+		logger.Error("database is unavailable", "error", err)
+		os.Exit(1)
 	}
+	cancel()
+	defer pool.Close()
 
 	server := &http.Server{
 		Addr: cfg.HTTPAddr,
@@ -40,23 +48,31 @@ func main() {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
 			return pool.Ping(ctx)
-		}),
+		}, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
 	serverCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	serverErrors := make(chan error, 1)
 	go func() {
-		log.Printf("SupportDesk API listening on %s", cfg.HTTPAddr)
+		logger.Info("SupportDesk API listening", "address", cfg.HTTPAddr, "environment", cfg.Environment)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Fatalf("HTTP server: %v", err)
+			serverErrors <- err
 		}
 	}()
 
-	<-serverCtx.Done()
+	select {
+	case <-serverCtx.Done():
+		logger.Info("shutdown signal received")
+	case err := <-serverErrors:
+		logger.Error("HTTP server failed", "error", err)
+	}
+
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer shutdownCancel()
 	if err := server.Shutdown(shutdownCtx); err != nil {
-		log.Printf("graceful shutdown failed: %v", err)
+		logger.Error("graceful shutdown failed", "error", err)
 	}
 }
