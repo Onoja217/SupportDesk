@@ -13,7 +13,7 @@
 - [x] Establish Go module, application entry point, configuration validation, and graceful shutdown.
 - [x] Add Gin router, health/readiness endpoints, request IDs, structured logging, and recovery middleware.
 - [x] Add PostgreSQL connection management and migration tooling.
-- [ ] Define domain types and repository/service boundaries.
+- [x] Define domain types, repository contracts, and the ticket application-service boundary.
 - [x] Add disposable PostgreSQL integration-test workflow.
 
 **Exit evidence:** `go test ./...`, static analysis, migration tests, and PostgreSQL integration tests pass in CI.
