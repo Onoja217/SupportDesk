@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -9,9 +10,23 @@ import (
 // ReadyCheck is kept small so readiness behavior can be tested without a real database.
 type ReadyCheck func() error
 
-func NewRouter(check ReadyCheck) *gin.Engine {
+func NewRouter(check ReadyCheck, loggers ...*slog.Logger) *gin.Engine {
+	logger := slog.Default()
+	if len(loggers) > 0 && loggers[0] != nil {
+		logger = loggers[0]
+	}
+
 	router := gin.New()
-	router.Use(gin.Recovery())
+	router.Use(requestIDMiddleware())
+	router.Use(accessLogMiddleware(logger))
+	router.Use(gin.CustomRecovery(func(c *gin.Context, recovered any) {
+		logger.Error("panic recovered",
+			"request_id", c.GetString("request_id"),
+			"panic", recovered,
+		)
+		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+	}))
+
 	router.GET("/healthz", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
