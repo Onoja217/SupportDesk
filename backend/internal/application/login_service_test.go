@@ -5,7 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Onoja217/SupportDesk/backend/internal/auth"\n\t"github.com/Onoja217/SupportDesk/backend/internal/domain"
+	"github.com/Onoja217/SupportDesk/backend/internal/auth"
+	"github.com/Onoja217/SupportDesk/backend/internal/domain"
 	"github.com/Onoja217/SupportDesk/backend/internal/ports"
 )
 
