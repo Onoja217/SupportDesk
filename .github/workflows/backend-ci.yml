@@ -42,7 +42,9 @@ jobs:
           go-version: "1.24.x"
           cache-dependency-path: backend/go.sum
       - name: Resolve dependencies
-        run: go mod tidy
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
       - name: Verify formatting
         run: test -z "$(gofmt -l .)"
       - name: Apply migrations to disposable PostgreSQL
