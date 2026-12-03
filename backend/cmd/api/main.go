@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Onoja217/SupportDesk/backend/internal/application"
+	"github.com/Onoja217/SupportDesk/backend/internal/auth"
 	"github.com/Onoja217/SupportDesk/backend/internal/config"
 	"github.com/Onoja217/SupportDesk/backend/internal/httpapi"
 	"github.com/Onoja217/SupportDesk/backend/internal/identity"
@@ -45,25 +46,27 @@ func main() {
 	cancel()
 	defer pool.Close()
 
-	registration := application.NewRegistrationService(
-		postgres.NewUserRepository(pool),
-		application.HashRegistrationPassword,
-		identity.NewID,
-	)
+	users := postgres.NewUserRepository(pool)
+	registration := application.NewRegistrationService(users, application.HashRegistrationPassword, identity.NewID)
+	tokenManager, err := auth.NewAccessTokenManager([]byte(cfg.JWTSigningKey), "supportdesk-api", "supportdesk-client", 15*time.Minute)
+	if err != nil {
+		logger.Error("configure access tokens", "error", err)
+		os.Exit(1)
+	}
+	login := application.NewLoginService(users, application.VerifyLoginPassword, tokenManager)
 
 	server := &http.Server{
 		Addr: cfg.HTTPAddr,
-		Handler: httpapi.NewRouterWithRegistration(func() error {
+		Handler: httpapi.NewRouterWithAuth(func() error {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
 			return pool.Ping(ctx)
-		}, registration, logger),
+		}, registration, login, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-
 	serverCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 

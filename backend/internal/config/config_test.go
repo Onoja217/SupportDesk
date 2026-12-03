@@ -5,7 +5,13 @@ import (
 	"testing"
 )
 
+func setValidEnvironment(t *testing.T) {
+	t.Helper()
+	t.Setenv("JWT_SIGNING_KEY", strings.Repeat("k", 32))
+}
+
 func TestLoadRequiresDatabaseURL(t *testing.T) {
+	setValidEnvironment(t)
 	t.Setenv("DATABASE_URL", "")
 	_, err := Load()
 	if err == nil || !strings.Contains(err.Error(), "DATABASE_URL") {
@@ -13,7 +19,17 @@ func TestLoadRequiresDatabaseURL(t *testing.T) {
 	}
 }
 
+func TestLoadRequiresStrongSigningKey(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost/supportdesk")
+	t.Setenv("JWT_SIGNING_KEY", "too-short")
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "JWT_SIGNING_KEY") {
+		t.Fatalf("Load() error = %v, want signing key error", err)
+	}
+}
+
 func TestLoadDefaultsAndTrimsValues(t *testing.T) {
+	setValidEnvironment(t)
 	t.Setenv("APP_ENV", "  test ")
 	t.Setenv("HTTP_ADDR", "  127.0.0.1:9090 ")
 	t.Setenv("DATABASE_URL", " postgres://localhost/supportdesk ")
@@ -31,9 +47,13 @@ func TestLoadDefaultsAndTrimsValues(t *testing.T) {
 	if got.DatabaseURL != "postgres://localhost/supportdesk" {
 		t.Errorf("DatabaseURL = %q, want trimmed URL", got.DatabaseURL)
 	}
+	if len(got.JWTSigningKey) != 32 {
+		t.Errorf("JWTSigningKey length = %d, want 32", len(got.JWTSigningKey))
+	}
 }
 
 func TestLoadUsesDevelopmentDefaults(t *testing.T) {
+	setValidEnvironment(t)
 	t.Setenv("APP_ENV", "")
 	t.Setenv("HTTP_ADDR", "")
 	t.Setenv("DATABASE_URL", "postgres://localhost/supportdesk")

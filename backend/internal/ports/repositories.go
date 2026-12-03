@@ -8,22 +8,16 @@ import (
 )
 
 var (
-	// ErrEmailAlreadyExists must be returned by UserRepository.Create when the
-	// normalized email conflicts with an existing user. The database constraint
-	// remains the final authority for concurrent registration attempts.
 	ErrEmailAlreadyExists = errors.New("user email already exists")
+	ErrUserNotFound       = errors.New("user not found")
 )
 
-// UserRepository defines persistence operations required by user-facing use cases.
-// Authorization decisions remain in application services, not in HTTP handlers.
 type UserRepository interface {
 	Create(ctx context.Context, user domain.User) error
 	GetByID(ctx context.Context, id domain.ID) (domain.User, error)
 	GetByEmail(ctx context.Context, email string) (domain.User, error)
 }
 
-// TicketRepository exposes the persistence operations required by ticket use cases.
-// Agent queues and team-scoped queries can be refined after support-team rules are settled.
 type TicketRepository interface {
 	Create(ctx context.Context, ticket domain.Ticket) error
 	GetByID(ctx context.Context, id domain.ID) (domain.Ticket, error)
