@@ -12,6 +12,12 @@ import (
 type ReadyCheck func() error
 
 func NewRouter(check ReadyCheck, loggers ...*slog.Logger) *gin.Engine {
+	return NewRouterWithRegistration(check, nil, loggers...)
+}
+
+// NewRouterWithRegistration wires registration explicitly so the HTTP layer stays
+// independent of persistence construction and can be tested with a service stub.
+func NewRouterWithRegistration(check ReadyCheck, registration RegistrationService, loggers ...*slog.Logger) *gin.Engine {
 	logger := slog.Default()
 	if len(loggers) > 0 && loggers[0] != nil {
 		logger = loggers[0]
@@ -39,5 +45,7 @@ func NewRouter(check ReadyCheck, loggers ...*slog.Logger) *gin.Engine {
 		}
 		c.JSON(http.StatusOK, gin.H{"status": "ready"})
 	})
+
+	router.POST("/api/v1/auth/register", newRegistrationHandler(registration))
 	return router
 }
