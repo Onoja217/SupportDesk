@@ -42,6 +42,6 @@ func NewRouterWithAuth(check ReadyCheck, registration RegistrationService, login
 		c.JSON(http.StatusOK, gin.H{"status": "ready"})
 	})
 	router.POST("/api/v1/auth/register", newRegistrationHandler(registration))
-	router.POST("/api/v1/auth/login", loginRateLimitMiddleware(newLoginRateLimiter()), newLoginHandler(login))
+	router.POST("/api/v1/auth/login", loginRateLimitMiddleware(newLoginRateLimiter(loginRateLimit, loginRateLimitWindow, loginRateLimitEntries, nil)), newLoginHandler(login))
 	return router
 }
