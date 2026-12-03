@@ -43,8 +43,8 @@ func main() {
 	defer pool.Close()
 
 	server := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.NewRouter(func() error {
+		Addr: cfg.HTTPAddr,
+		Handler: httpapi.NewRouter(func() error {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
 			return pool.Ping(ctx)
