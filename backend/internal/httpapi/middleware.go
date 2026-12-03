@@ -78,11 +78,11 @@ func newLoginRateLimiter(limit int, window time.Duration, maxEntries int, now fu
 		now = time.Now
 	}
 	return &loginRateLimiter{
-		attempts: make(map[string]loginAttemptWindow),
-		limit: limit,
-		window: window,
+		attempts:   make(map[string]loginAttemptWindow),
+		limit:      limit,
+		window:     window,
 		maxEntries: maxEntries,
-		now: now,
+		now:        now,
 	}
 }
 
