@@ -12,6 +12,8 @@ import (
 	"io"
 	"strings"
 	"time"
+
+	"github.com/Onoja217/SupportDesk/backend/internal/domain"
 )
 
 const MaxAccessTokenTTL = 15 * time.Minute
@@ -55,7 +57,7 @@ func NewAccessTokenManager(key []byte, issuer, audience string, ttl time.Duratio
 }
 
 func (m *AccessTokenManager) Issue(subject, role string) (string, error) {
-	if m == nil || len(m.key) < 32 || strings.TrimSpace(subject) == "" || strings.TrimSpace(role) == "" {
+	if m == nil || len(m.key) < 32 || strings.TrimSpace(subject) == "" || !domain.UserRole(role).IsValid() {
 		return "", errors.New("access token manager or claims are invalid")
 	}
 	now := m.now().UTC()
@@ -107,7 +109,7 @@ func (m *AccessTokenManager) Validate(token string) (AccessTokenClaims, error) {
 		return AccessTokenClaims{}, ErrInvalidToken
 	}
 	now := m.now().Unix()
-	if claims.Subject == "" || claims.Role == "" || claims.TokenID == "" || claims.Issuer != m.issuer || claims.Audience != m.audience || claims.IssuedAt > now || claims.ExpiresAt <= now || claims.ExpiresAt <= claims.IssuedAt || claims.ExpiresAt-claims.IssuedAt > int64(MaxAccessTokenTTL.Seconds()) {
+	if claims.Subject == "" || !domain.UserRole(claims.Role).IsValid() || claims.TokenID == "" || claims.Issuer != m.issuer || claims.Audience != m.audience || claims.IssuedAt > now || claims.ExpiresAt <= now || claims.ExpiresAt <= claims.IssuedAt || claims.ExpiresAt-claims.IssuedAt > int64(MaxAccessTokenTTL.Seconds()) {
 		return AccessTokenClaims{}, ErrInvalidToken
 	}
 	return claims, nil
