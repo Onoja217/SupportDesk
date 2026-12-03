@@ -69,7 +69,14 @@ func (s *TicketService) GetForActor(ctx context.Context, actor domain.User, tick
 	if err != nil {
 		return domain.Ticket{}, err
 	}
-	if actor.Role == domain.RoleCustomer && ticket.CustomerID != actor.ID {
+	if actor.Role == domain.RoleCustomer {
+		if ticket.CustomerID != actor.ID {
+			return domain.Ticket{}, ErrForbidden
+		}
+		return ticket, nil
+	}
+	// Agent access stays closed until ticket assignment and team-scoping rules exist.
+	if actor.Role != domain.RoleAdmin {
 		return domain.Ticket{}, ErrForbidden
 	}
 	return ticket, nil
@@ -82,9 +89,10 @@ func (s *TicketService) ListForActor(ctx context.Context, actor domain.User, lim
 	if actor.Role == domain.RoleCustomer {
 		return s.repository.ListByCustomer(ctx, actor.ID, limit, offset)
 	}
-	if actor.Role == domain.RoleAgent || actor.Role == domain.RoleAdmin {
+	if actor.Role == domain.RoleAdmin {
 		return s.repository.ListAll(ctx, limit, offset)
 	}
+	// Unscoped agent queues are not exposed before assignment/team rules are defined.
 	return nil, ErrForbidden
 }
 
@@ -92,7 +100,8 @@ func (s *TicketService) TransitionStatus(ctx context.Context, actor domain.User,
 	if !validActor(actor) {
 		return domain.Ticket{}, ErrInvalidActor
 	}
-	if actor.Role != domain.RoleAgent && actor.Role != domain.RoleAdmin {
+	// Status changes remain admin-only until agent assignment rules are implemented.
+	if actor.Role != domain.RoleAdmin {
 		return domain.Ticket{}, ErrForbidden
 	}
 	if !next.IsValid() {
