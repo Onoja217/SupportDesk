@@ -57,8 +57,8 @@ func TestVerifyPasswordRejectsMalformedOrUnsupportedHashes(t *testing.T) {
 	const password = "correct horse battery staple"
 
 	tests := []struct {
-		name  string
-		hash  string
+		name string
+		hash string
 	}{
 		{name: "empty", hash: ""},
 		{name: "plaintext", hash: "plaintext"},
