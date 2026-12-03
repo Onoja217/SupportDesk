@@ -17,8 +17,8 @@ import (
 
 type loginServiceStub struct {
 	result application.LoginResult
-	err error
-	calls int
+	err    error
+	calls  int
 }
 
 func (s *loginServiceStub) Login(_ context.Context, _, _ string) (application.LoginResult, error) {
