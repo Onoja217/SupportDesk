@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	maxRegistrationBodyBytes	     = 4096
+	maxRegistrationBodyBytes     = 4096
 	minRegistrationPasswordBytes = 12
 	maxRegistrationPasswordBytes = 1024
 )
