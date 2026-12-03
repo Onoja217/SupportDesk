@@ -31,7 +31,12 @@ type AccessTokenClaims struct {
 	TokenID   string `json:"jti"`
 }
 
-type accessTokenHeader struct {\n\tAlgorithm string `json:"alg"`\n\tType string `json:"typ"`\n}\n\ntype AccessTokenManager struct {
+type accessTokenHeader struct {
+	Algorithm string `json:"alg"`
+	Type      string `json:"typ"`
+}
+
+type AccessTokenManager struct {
 	key      []byte
 	issuer   string
 	audience string
@@ -82,8 +87,8 @@ func (m *AccessTokenManager) Validate(token string) (AccessTokenClaims, error) {
 	if err != nil {
 		return AccessTokenClaims{}, ErrInvalidToken
 	}
-	var header map[string]string
-	if json.Unmarshal(headerBytes, &header) != nil || header["alg"] != "HS256" || header["typ"] != "JWT" {
+	var header accessTokenHeader
+	if decodeStrictJSONObject(headerBytes, &header) != nil || header.Algorithm != "HS256" || header.Type != "JWT" {
 		return AccessTokenClaims{}, ErrInvalidToken
 	}
 	unsigned := parts[0] + "." + parts[1]
@@ -108,7 +113,6 @@ func (m *AccessTokenManager) Validate(token string) (AccessTokenClaims, error) {
 	return claims, nil
 }
 
- 
 // decodeStrictJSONObject rejects non-object JSON, duplicate top-level keys,
 // unknown struct fields, and trailing JSON values. Token headers and claims
 // are deliberately flat objects, so duplicate top-level detection covers all
