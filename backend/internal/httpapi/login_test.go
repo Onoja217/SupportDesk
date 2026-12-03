@@ -36,7 +36,7 @@ func performLogin(service LoginService, body string) *httptest.ResponseRecorder 
 
 func TestLoginHandlerReturnsSafeUserDTOAndBearerToken(t *testing.T) {
 	service := &loginServiceStub{result: application.LoginResult{
-		User: domain.User{ID: "user-123", Email: "customer@example.com", PasswordHash: "$argon2id$must-not-leak", Role: domain.RoleCustomer},
+		User:        domain.User{ID: "user-123", Email: "customer@example.com", PasswordHash: "$argon2id$must-not-leak", Role: domain.RoleCustomer},
 		AccessToken: "signed-token",
 	}}
 	recorder := performLogin(service, `{"email":"customer@example.com","password":"correct-password"}`)
