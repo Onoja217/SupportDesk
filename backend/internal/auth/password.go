@@ -18,6 +18,7 @@ const (
 	passwordSaltBytes        = 16
 	passwordKeyBytes         = 32
 	maxPasswordBytes         = 1024
+	maxEncodedPasswordHashBytes = len("$argon2id$v=19$m=19456,t=2,p=1$") + 22 + 1 + 43
 )
 
 var (
@@ -81,6 +82,12 @@ func VerifyPassword(encodedHash, password string) bool {
 }
 
 func decodePasswordHash(encodedHash string) (salt, expected []byte, ok bool) {
+	// Reject oversized input before Split or Base64 decoding can allocate
+	// memory proportional to attacker-controlled input.
+	if len(encodedHash) != maxEncodedPasswordHashBytes {
+		return nil, nil, false
+	}
+
 	parts := strings.Split(encodedHash, "$")
 	if len(parts) != 6 ||
 		parts[0] != "" ||
