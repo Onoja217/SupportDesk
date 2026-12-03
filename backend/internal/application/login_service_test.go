@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Onoja217/SupportDesk/backend/internal/domain"
+	"github.com/Onoja217/SupportDesk/backend/internal/auth"\n\t"github.com/Onoja217/SupportDesk/backend/internal/domain"
 	"github.com/Onoja217/SupportDesk/backend/internal/ports"
 )
 
@@ -41,6 +41,21 @@ func TestLoginServiceSuccess(t *testing.T) {
 	}
 	if got.AccessToken != "signed-token" || got.User.ID != user.ID {
 		t.Fatalf("unexpected login result: %#v", got)
+	}
+}
+
+func TestLoginServiceRunsPasswordVerifierForUnknownUser(t *testing.T) {
+	called := false
+	service := NewLoginService(loginUserRepo{err: ports.ErrUserNotFound}, func(hash, password string) bool {
+		called = true
+		if hash != auth.DummyPasswordHash || password != "password" {
+			t.Fatalf("dummy verification received hash=%q password=%q", hash, password)
+		}
+		return false
+	}, loginTokenStub{})
+	_, err := service.Login(context.Background(), "missing@example.com", "password")
+	if !errors.Is(err, ErrInvalidCredentials) || !called {
+		t.Fatalf("Login() error=%v, verifier called=%v", err, called)
 	}
 }
 
