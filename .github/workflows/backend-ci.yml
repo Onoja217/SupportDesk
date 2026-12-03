@@ -46,7 +46,10 @@ jobs:
           go mod tidy
           git diff --exit-code -- go.mod go.sum
       - name: Verify formatting
-        run: test -z "$(gofmt -l .)"
+        run: |
+          echo "Files requiring gofmt:"
+          gofmt -l .
+          test -z "$(gofmt -l .)"
       - name: Apply migrations to disposable PostgreSQL
         run: go run github.com/pressly/goose/v3/cmd/goose@v3.24.1 -dir migrations postgres "$DATABASE_URL" up
       - name: Run unit and PostgreSQL integration tests
