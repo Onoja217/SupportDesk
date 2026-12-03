@@ -13,9 +13,9 @@ import (
 )
 
 var (
-	ErrInvalidRegistrationEmail       = errors.New("registration email is invalid")
-	ErrEmailAlreadyRegistered         = errors.New("email is already registered")
-	ErrRegistrationIDUnavailable      = errors.New("registration ID generator is unavailable")
+	ErrInvalidRegistrationEmail     = errors.New("registration email is invalid")
+	ErrEmailAlreadyRegistered       = errors.New("email is already registered")
+	ErrRegistrationIDUnavailable    = errors.New("registration ID generator is unavailable")
 	ErrRegistrationHasherUnavailable  = errors.New("password hasher is unavailable")
 )
 
