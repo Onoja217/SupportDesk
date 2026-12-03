@@ -10,8 +10,8 @@ import (
 )
 
 type userRepositoryStub struct {
-	created domain.User
-	createErr error
+	created     domain.User
+	createErr   error
 	createCalls int
 }
 
