@@ -20,7 +20,8 @@ func (r UserRole) IsValid() bool {
 }
 
 type User struct {
-	ID    ID
-	Email string
-	Role  UserRole
+	ID           ID
+	Email        string
+	PasswordHash string
+	Role         UserRole
 }
