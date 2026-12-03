@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"container/list"
 	"crypto/rand"
 	"encoding/hex"
 	"log/slog"
@@ -18,6 +19,7 @@ const (
 	loginRateLimit        = 10
 	loginRateLimitWindow  = time.Minute
 	loginRateLimitEntries = 10000
+	loginCleanupBatch     = 64
 )
 
 func requestIDMiddleware() gin.HandlerFunc {
@@ -55,9 +57,15 @@ type loginAttemptWindow struct {
 	count   int
 }
 
+type loginRateLimitEntry struct {
+	host    string
+	attempt loginAttemptWindow
+}
+
 type loginRateLimiter struct {
 	mu             sync.Mutex
-	attempts       map[string]loginAttemptWindow
+	attempts       map[string]*list.Element
+	expiryOrder    *list.List
 	limit          int
 	window         time.Duration
 	maxEntries     int
@@ -79,11 +87,29 @@ func newLoginRateLimiter(limit int, window time.Duration, maxEntries int, now fu
 		now = time.Now
 	}
 	return &loginRateLimiter{
-		attempts:   make(map[string]loginAttemptWindow),
-		limit:      limit,
-		window:     window,
-		maxEntries: maxEntries,
-		now:        now,
+		attempts:    make(map[string]*list.Element),
+		expiryOrder: list.New(),
+		limit:       limit,
+		window:      window,
+		maxEntries:  maxEntries,
+		now:         now,
+	}
+}
+
+// cleanupExpired removes at most budget entries from the oldest end of the
+// insertion-ordered list. It avoids scanning the entire client map under load.
+func (l *loginRateLimiter) cleanupExpired(now time.Time, budget int) {
+	for scanned := 0; scanned < budget; scanned++ {
+		element := l.expiryOrder.Front()
+		if element == nil {
+			return
+		}
+		entry := element.Value.(loginRateLimitEntry)
+		if now.Sub(entry.attempt.started) < l.window {
+			return
+		}
+		delete(l.attempts, entry.host)
+		l.expiryOrder.Remove(element)
 	}
 }
 
@@ -103,37 +129,42 @@ func (l *loginRateLimiter) allow(remoteAddr string) (bool, time.Duration) {
 	defer l.mu.Unlock()
 
 	l.cleanupCounter++
-	if l.cleanupCounter%64 == 0 || len(l.attempts) >= l.maxEntries {
-		for key, entry := range l.attempts {
-			if now.Sub(entry.started) >= l.window || now.Before(entry.started) {
-				delete(l.attempts, key)
+	// Run a small expiry batch periodically. When the table is full, run the
+	// same bounded batch more frequently, but never on every request.
+	if l.cleanupCounter%64 == 0 || (len(l.attempts) >= l.maxEntries && l.cleanupCounter%8 == 0) {
+		l.cleanupExpired(now, loginCleanupBatch)
+	}
+
+	element, exists := l.attempts[host]
+	if exists {
+		entry := element.Value.(loginRateLimitEntry)
+		if now.Sub(entry.attempt.started) >= l.window || now.Before(entry.attempt.started) {
+			delete(l.attempts, host)
+			l.expiryOrder.Remove(element)
+			exists = false
+		} else if entry.attempt.count >= l.limit {
+			retryAfter := l.window - now.Sub(entry.attempt.started)
+			if retryAfter < time.Second {
+				retryAfter = time.Second
 			}
+			return false, retryAfter
+		} else {
+			entry.attempt.count++
+			element.Value = entry
+			return true, 0
 		}
 	}
 
-	entry, exists := l.attempts[host]
-	if exists && (now.Sub(entry.started) >= l.window || now.Before(entry.started)) {
-		delete(l.attempts, host)
-		exists = false
+	// Fail closed at capacity rather than allowing attacker-controlled IP
+	// churn to grow memory without bound.
+	if len(l.attempts) >= l.maxEntries {
+		return false, time.Second
 	}
-	if !exists {
-		// Fail closed at capacity rather than allowing attacker-controlled IP
-		// churn to grow memory without bound.
-		if len(l.attempts) >= l.maxEntries {
-			return false, time.Second
-		}
-		l.attempts[host] = loginAttemptWindow{started: now, count: 1}
-		return true, 0
+	entry := loginRateLimitEntry{
+		host:    host,
+		attempt: loginAttemptWindow{started: now, count: 1},
 	}
-	if entry.count >= l.limit {
-		retryAfter := l.window - now.Sub(entry.started)
-		if retryAfter < time.Second {
-			retryAfter = time.Second
-		}
-		return false, retryAfter
-	}
-	entry.count++
-	l.attempts[host] = entry
+	l.attempts[host] = l.expiryOrder.PushBack(entry)
 	return true, 0
 }
 
