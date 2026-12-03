@@ -10,6 +10,7 @@ import (
 
 type ticketRepositoryStub struct {
 	tickets        map[domain.ID]domain.Ticket
+	getByIDCalls   int
 	created        domain.Ticket
 	listedCustomer domain.ID
 	listAllCalled  bool
@@ -26,6 +27,7 @@ func (r *ticketRepositoryStub) Create(_ context.Context, ticket domain.Ticket) e
 }
 
 func (r *ticketRepositoryStub) GetByID(_ context.Context, id domain.ID) (domain.Ticket, error) {
+	r.getByIDCalls++
 	ticket, ok := r.tickets[id]
 	if !ok {
 		return domain.Ticket{}, errors.New("ticket not found")
@@ -158,6 +160,9 @@ func TestAgentCannotReadUnassignedTicket(t *testing.T) {
 
 	if _, err := service.GetForActor(context.Background(), agent, "ticket-1"); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("GetForActor() error = %v, want ErrForbidden", err)
+	}
+	if repo.getByIDCalls != 0 {
+		t.Fatal("repository lookup performed before agent authorization")
 	}
 }
 
