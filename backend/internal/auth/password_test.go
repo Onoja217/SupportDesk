@@ -23,6 +23,9 @@ func TestHashPasswordCreatesDistinctSaltsAndVerifies(t *testing.T) {
 	if !strings.HasPrefix(first, "$argon2id$v=19$m=19456,t=2,p=1$") {
 		t.Fatalf("HashPassword() returned an unexpected PHC format: %q", first)
 	}
+	if len(first) != maxEncodedPasswordHashBytes {
+		t.Fatalf("HashPassword() hash length = %d, want %d", len(first), maxEncodedPasswordHashBytes)
+	}
 	if !VerifyPassword(first, password) {
 		t.Fatal("VerifyPassword() rejected the password used to create the hash")
 	}
@@ -53,19 +56,29 @@ func TestHashPasswordRejectsUnsupportedInputs(t *testing.T) {
 func TestVerifyPasswordRejectsMalformedOrUnsupportedHashes(t *testing.T) {
 	const password = "correct horse battery staple"
 
-	tests := []string{
-		"",
-		"plaintext",
-		"$argon2i$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA",
-		"$argon2id$v=18$m=19456,t=2,p=1$c2FsdA$aGFzaA",
-		"$argon2id$v=19$m=999999999,t=2,p=1$c2FsdA$aGFzaA",
-		"$argon2id$v=19$m=19456,t=2,p=1$not-base64$not-base64",
+	tests := []struct {
+		name  string
+		hash  string
+	}{
+		{name: "empty", hash: ""},
+		{name: "plaintext", hash: "plaintext"},
+		{name: "wrong algorithm", hash: "$argon2i$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA"},
+		{name: "wrong version", hash: "$argon2id$v=18$m=19456,t=2,p=1$c2FsdA$aGFzaA"},
+		{name: "unsupported memory", hash: "$argon2id$v=19$m=999999999,t=2,p=1$c2FsdA$aGFzaA"},
+		{name: "unsupported iterations", hash: "$argon2id$v=19$m=19456,t=3,p=1$c2FsdA$aGFzaA"},
+		{name: "unsupported parallelism", hash: "$argon2id$v=19$m=19456,t=2,p=2$c2FsdA$aGFzaA"},
+		{name: "invalid base64", hash: "$argon2id$v=19$m=19456,t=2,p=1$not-base64$not-base64"},
+		{name: "wrong salt length", hash: "$argon2id$v=19$m=19456,t=2,p=1$" + strings.Repeat("A", 20) + "$" + strings.Repeat("A", 43)},
+		{name: "wrong key length", hash: "$argon2id$v=19$m=19456,t=2,p=1$" + strings.Repeat("A", 22) + "$" + strings.Repeat("A", 44)},
+		{name: "oversized encoded hash", hash: strings.Repeat("A", maxEncodedPasswordHashBytes+1)},
 	}
 
-	for _, encoded := range tests {
-		if VerifyPassword(encoded, password) {
-			t.Errorf("VerifyPassword(%q, password) = true, want false", encoded)
-		}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if VerifyPassword(test.hash, password) {
+				t.Fatal("VerifyPassword() = true, want false")
+			}
+		})
 	}
 }
 
