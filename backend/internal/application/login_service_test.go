@@ -76,6 +76,22 @@ func TestLoginServiceHidesUnknownUserAndWrongPassword(t *testing.T) {
 	}
 }
 
+func TestLoginServicePropagatesTokenIssuanceFailure(t *testing.T) {
+	user := domain.User{ID: "u-1", Email: "person@example.com", PasswordHash: "hash", Role: domain.RoleCustomer}
+	issueErr := errors.New("signing key unavailable")
+	service := NewLoginService(loginUserRepo{user: user}, func(hash, password string) bool {
+		return hash == "hash" && password == "correct"
+	}, loginTokenStub{err: issueErr})
+
+	got, err := service.Login(context.Background(), "person@example.com", "correct")
+	if !errors.Is(err, issueErr) {
+		t.Fatalf("Login() error = %v, want wrapped token issuance error", err)
+	}
+	if got.AccessToken != "" || got.User.ID != "" {
+		t.Fatalf("Login() returned a success result after token issuance failed: %#v", got)
+	}
+}
+
 func TestLoginServicePropagatesStorageFailure(t *testing.T) {
 	service := NewLoginService(loginUserRepo{err: errors.New("database unavailable")}, func(string, string) bool {
 		return false
