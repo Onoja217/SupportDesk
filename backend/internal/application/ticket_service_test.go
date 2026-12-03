@@ -133,19 +133,59 @@ func TestCustomerCannotTransitionTicketStatus(t *testing.T) {
 	}
 }
 
-func TestAgentCanTransitionTicketStatus(t *testing.T) {
+func TestAdminCanTransitionTicketStatus(t *testing.T) {
+	repo := &ticketRepositoryStub{tickets: map[domain.ID]domain.Ticket{
+		"ticket-1": {ID: "ticket-1", CustomerID: "customer-1", Status: domain.TicketStatusOpen},
+	}}
+	service := newTestService(repo)
+	admin := domain.User{ID: "admin-1", Role: domain.RoleAdmin}
+
+	ticket, err := service.TransitionStatus(context.Background(), admin, "ticket-1", domain.TicketStatusInProgress)
+	if err != nil {
+		t.Fatalf("TransitionStatus() error = %v", err)
+	}
+	if ticket.Status != domain.TicketStatusInProgress || repo.updated.Status != domain.TicketStatusInProgress {
+		t.Fatalf("status = %q, want %q", ticket.Status, domain.TicketStatusInProgress)
+	}
+}
+
+func TestAgentCannotReadUnassignedTicket(t *testing.T) {
 	repo := &ticketRepositoryStub{tickets: map[domain.ID]domain.Ticket{
 		"ticket-1": {ID: "ticket-1", CustomerID: "customer-1", Status: domain.TicketStatusOpen},
 	}}
 	service := newTestService(repo)
 	agent := domain.User{ID: "agent-1", Role: domain.RoleAgent}
 
-	ticket, err := service.TransitionStatus(context.Background(), agent, "ticket-1", domain.TicketStatusInProgress)
-	if err != nil {
-		t.Fatalf("TransitionStatus() error = %v", err)
+	if _, err := service.GetForActor(context.Background(), agent, "ticket-1"); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("GetForActor() error = %v, want ErrForbidden", err)
 	}
-	if ticket.Status != domain.TicketStatusInProgress || repo.updated.Status != domain.TicketStatusInProgress {
-		t.Fatalf("status = %q, want %q", ticket.Status, domain.TicketStatusInProgress)
+}
+
+func TestAgentCannotListUnscopedTickets(t *testing.T) {
+	repo := &ticketRepositoryStub{}
+	service := newTestService(repo)
+	agent := domain.User{ID: "agent-1", Role: domain.RoleAgent}
+
+	if _, err := service.ListForActor(context.Background(), agent, 20, 0); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("ListForActor() error = %v, want ErrForbidden", err)
+	}
+	if repo.listAllCalled {
+		t.Fatal("agent request used unscoped ListAll")
+	}
+}
+
+func TestAgentCannotTransitionTicketStatus(t *testing.T) {
+	repo := &ticketRepositoryStub{tickets: map[domain.ID]domain.Ticket{
+		"ticket-1": {ID: "ticket-1", CustomerID: "customer-1", Status: domain.TicketStatusOpen},
+	}}
+	service := newTestService(repo)
+	agent := domain.User{ID: "agent-1", Role: domain.RoleAgent}
+
+	if _, err := service.TransitionStatus(context.Background(), agent, "ticket-1", domain.TicketStatusInProgress); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("TransitionStatus() error = %v, want ErrForbidden", err)
+	}
+	if repo.updated.ID != "" {
+		t.Fatal("repository Update called for agent before assignment rules exist")
 	}
 }
 
