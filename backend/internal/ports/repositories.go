@@ -2,8 +2,16 @@ package ports
 
 import (
 	"context"
+	"errors"
 
 	"github.com/Onoja217/SupportDesk/backend/internal/domain"
+)
+
+var (
+	// ErrEmailAlreadyExists must be returned by UserRepository.Create when the
+	// normalized email conflicts with an existing user. The database constraint
+	// remains the final authority for concurrent registration attempts.
+	ErrEmailAlreadyExists = errors.New("user email already exists")
 )
 
 // UserRepository defines persistence operations required by user-facing use cases.
