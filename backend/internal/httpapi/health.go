@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
 
@@ -20,9 +21,10 @@ func NewRouter(check ReadyCheck, loggers ...*slog.Logger) *gin.Engine {
 	router.Use(requestIDMiddleware())
 	router.Use(accessLogMiddleware(logger))
 	router.Use(gin.CustomRecovery(func(c *gin.Context, recovered any) {
+		// Panic values can contain request data or other secrets; log only the value's type.
 		logger.Error("panic recovered",
 			"request_id", c.GetString("request_id"),
-			"panic", recovered,
+			"panic_type", fmt.Sprintf("%T", recovered),
 		)
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
 	}))
