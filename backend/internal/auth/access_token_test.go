@@ -83,6 +83,23 @@ func TestAccessTokenRejectsDuplicateAndUnknownJSONFields(t *testing.T) {
 	}
 }
 
+func TestAccessTokenRejectsUnsupportedRoles(t *testing.T) {
+	key := []byte(strings.Repeat("s", 32))
+	manager, err := NewAccessTokenManager(key, "issuer", "audience", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manager.Issue("user-123", "superuser"); err == nil {
+		t.Fatal("unsupported role was issued")
+	}
+
+	claims := `{"sub":"user-123","role":"superuser","iss":"issuer","aud":"audience","iat":` + fmt.Sprint(time.Now().Unix()) + `,"exp":` + fmt.Sprint(time.Now().Add(time.Minute).Unix()) + `,"jti":"token-id"}`
+	token := signTestToken(key, `{"alg":"HS256","typ":"JWT"}`, claims)
+	if _, err := manager.Validate(token); err == nil {
+		t.Fatal("unsupported role was accepted")
+	}
+}
+
 func signTestToken(key []byte, header, claims string) string {
 	encodedHeader := base64.RawURLEncoding.EncodeToString([]byte(header))
 	encodedClaims := base64.RawURLEncoding.EncodeToString([]byte(claims))
