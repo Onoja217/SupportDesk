@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -32,6 +33,64 @@ type loginResponse struct {
 	ExpiresIn   int                  `json:"expires_in"`
 }
 
+// decodeLoginRequest accepts only the exact top-level keys and rejects
+// duplicates before encoding/json can apply its case-insensitive field matching.
+func decodeLoginRequest(decoder *json.Decoder) (loginRequest, error) {
+	opening, err := decoder.Token()
+	if err != nil {
+		return loginRequest{}, err
+	}
+	if opening != json.Delim('{') {
+		return loginRequest{}, errors.New("login body must be a JSON object")
+	}
+
+	fields := make(map[string]json.RawMessage, 2)
+	for decoder.More() {
+		keyToken, err := decoder.Token()
+		if err != nil {
+			return loginRequest{}, err
+		}
+		key, ok := keyToken.(string)
+		if !ok || (key != "email" && key != "password") {
+			return loginRequest{}, errors.New("login body contains an unsupported field")
+		}
+		if _, exists := fields[key]; exists {
+			return loginRequest{}, errors.New("login body contains a duplicate field")
+		}
+		var value json.RawMessage
+		if err := decoder.Decode(&value); err != nil {
+			return loginRequest{}, err
+		}
+		fields[key] = value
+	}
+
+	closing, err := decoder.Token()
+	if err != nil {
+		return loginRequest{}, err
+	}
+	if closing != json.Delim('}') {
+		return loginRequest{}, errors.New("login body is not a complete JSON object")
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		if err != nil {
+			return loginRequest{}, err
+		}
+		return loginRequest{}, errors.New("login body contains trailing JSON")
+	}
+
+	encoded, err := json.Marshal(fields)
+	if err != nil {
+		return loginRequest{}, err
+	}
+	var request loginRequest
+	strictDecoder := json.NewDecoder(bytes.NewReader(encoded))
+	strictDecoder.DisallowUnknownFields()
+	if err := strictDecoder.Decode(&request); err != nil {
+		return loginRequest{}, err
+	}
+	return request, nil
+}
+
 func newLoginHandler(service LoginService) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if service == nil {
@@ -41,19 +100,14 @@ func newLoginHandler(service LoginService) gin.HandlerFunc {
 
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxLoginBodyBytes)
 		decoder := json.NewDecoder(c.Request.Body)
-		decoder.DisallowUnknownFields()
-		var request loginRequest
-		if err := decoder.Decode(&request); err != nil {
+		request, err := decodeLoginRequest(decoder)
+		if err != nil {
 			var maxErr *http.MaxBytesError
 			if errors.As(err, &maxErr) {
 				writeAPIError(c, http.StatusRequestEntityTooLarge, "request_too_large", "request body is too large")
 			} else {
 				writeAPIError(c, http.StatusBadRequest, "invalid_request", "request body must contain valid login JSON")
 			}
-			return
-		}
-		if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-			writeAPIError(c, http.StatusBadRequest, "invalid_request", "request body must contain one JSON object")
 			return
 		}
 
