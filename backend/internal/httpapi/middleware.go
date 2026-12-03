@@ -60,9 +60,9 @@ type loginRateLimiter struct {
 	attempts   map[string]loginAttemptWindow
 	limit      int
 	window     time.Duration
-	maxEntries    int
+	maxEntries     int
 	cleanupCounter uint64
-	now           func() time.Time
+	now            func() time.Time
 }
 
 func newLoginRateLimiter(limit int, window time.Duration, maxEntries int, now func() time.Time) *loginRateLimiter {
