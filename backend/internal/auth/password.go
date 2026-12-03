@@ -12,13 +12,13 @@ import (
 )
 
 const (
-	argon2Memory      uint32 = 19 * 1024
-	argon2Iterations  uint32 = 2
-	argon2Parallelism uint8  = 1
-	passwordSaltBytes        = 16
-	passwordKeyBytes         = 32
-	maxPasswordBytes         = 1024
-	maxEncodedPasswordHashBytes = len("$argon2id$v=19$m=19456,t=2,p=1$") + 22 + 1 + 43
+	argon2Memory                 uint32 = 19 * 1024
+	argon2Iterations             uint32 = 2
+	argon2Parallelism            uint8  = 1
+	passwordSaltBytes                   = 16
+	passwordKeyBytes                    = 32
+	maxPasswordBytes                    = 1024
+	maxEncodedPasswordHashBytes         = len("$argon2id$v=19$m=19456,t=2,p=1$") + 22 + 1 + 43
 )
 
 var (
