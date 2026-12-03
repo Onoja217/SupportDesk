@@ -49,3 +49,42 @@ func TestAccessTokenRejectsWeakKeyAndExcessiveTTL(t *testing.T) {
 		t.Fatal("excessive TTL was accepted")
 	}
 }
+
+ 
+func TestAccessTokenRejectsDuplicateAndUnknownJSONFields(t *testing.T) {
+	key := []byte(strings.Repeat("s", 32))
+	manager, err := NewAccessTokenManager(key, "issuer", "audience", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	validHeader := `{"alg":"HS256","typ":"JWT"}`
+	validClaims := `{"sub":"user-123","role":"customer","iss":"issuer","aud":"audience","iat":` + fmt.Sprint(time.Now().Unix()) + `,"exp":` + fmt.Sprint(time.Now().Add(time.Minute).Unix()) + `,"jti":"token-id"}`
+	tests := []struct {
+		name   string
+		header string
+		claims string
+	}{
+		{"duplicate algorithm", `{"alg":"HS256","alg":"none","typ":"JWT"}`, validClaims},
+		{"unknown header field", `{"alg":"HS256","typ":"JWT","kid":"other"}`, validClaims},
+		{"duplicate subject", validHeader, strings.Replace(validClaims, `"sub":"user-123"`, `"sub":"user-123","sub":"attacker"`, 1)},
+		{"unknown claim", validHeader, strings.TrimSuffix(validClaims, "}") + `,"admin":true}`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			token := signTestToken(key, test.header, test.claims)
+			if _, err := manager.Validate(token); err == nil {
+				t.Fatal("ambiguous or unknown token JSON was accepted")
+			}
+		})
+	}
+}
+
+func signTestToken(key []byte, header, claims string) string {
+	encodedHeader := base64.RawURLEncoding.EncodeToString([]byte(header))
+	encodedClaims := base64.RawURLEncoding.EncodeToString([]byte(claims))
+	unsigned := encodedHeader + "." + encodedClaims
+	mac := hmac.New(sha256.New, key)
+	_, _ = mac.Write([]byte(unsigned))
+	return unsigned + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
