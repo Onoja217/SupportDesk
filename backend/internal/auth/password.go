@@ -84,7 +84,7 @@ func VerifyPassword(encodedHash, password string) bool {
 func decodePasswordHash(encodedHash string) (salt, expected []byte, ok bool) {
 	// Reject oversized input before Split or Base64 decoding can allocate
 	// memory proportional to attacker-controlled input.
-	if len(encodedHash) != maxEncodedPasswordHashBytes {
+	if len(encodedHash) > maxEncodedPasswordHashBytes {
 		return nil, nil, false
 	}
 
