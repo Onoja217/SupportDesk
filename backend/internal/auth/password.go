@@ -21,6 +21,8 @@ const (
 	maxEncodedPasswordHashBytes        = len("$argon2id$v=19$m=19456,t=2,p=1$") + 22 + 1 + 43
 )
 
+const DummyPasswordHash = "$argon2id$v=19$m=19456,t=2,p=1$AvZZjGukeDTY8gsf+YHUTg$4H7EE29iW/k0D00wpPP7i/wFpFJwRmnN5kPi5Ss00fk"
+
 var (
 	ErrEmptyPassword    = errors.New("password must not be empty")
 	ErrPasswordTooLong  = errors.New("password exceeds the maximum supported length")
