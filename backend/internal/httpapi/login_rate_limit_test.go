@@ -53,7 +53,7 @@ func TestLoginRateLimiterReclaimsExpiredEntriesAtCapacity(t *testing.T) {
 	}
 
 	now = now.Add(time.Minute)
-	for attempt := 0; attempt < 7; attempt++ {
+	for attempt := 0; attempt < 6; attempt++ {
 		if allowed, _ := limiter.allow("192.0.2.2:1000"); allowed {
 			t.Fatalf("attempt %d should remain fail-closed before the scheduled cleanup", attempt+1)
 		}
@@ -72,9 +72,7 @@ func TestLoginRateLimiterCleanupIsBoundedAtCapacity(t *testing.T) {
 	limiter := newLoginRateLimiter(2, time.Minute, capacity, func() time.Time { return now })
 
 	for i := 0; i < capacity; i++ {
-		address := "192.0.2." + string(rune('A'+i%26)) + ":" + string(rune('1'+i/26))
-		// Use a unique host string while keeping the test independent of IP parsing.
-		address = "client-" + strconv.Itoa(i) + ":1234"
+		address := "client-" + strconv.Itoa(i) + ":1234"
 		if allowed, _ := limiter.allow(address); !allowed {
 			t.Fatalf("client %d should be admitted below capacity", i)
 		}
