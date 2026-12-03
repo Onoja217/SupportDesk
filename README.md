@@ -19,6 +19,12 @@ A portfolio-grade customer support ticketing platform built with a React + TypeS
 - Support agent
 - Administrator
 
+## Authentication configuration
+
+The API requires `DATABASE_URL` and `JWT_SIGNING_KEY`. Set `JWT_SIGNING_KEY` to a randomly generated secret containing at least 32 bytes; do not commit it to the repository. Access tokens use HS256, include issuer and audience claims, and expire after 15 minutes.
+
+The API currently exposes customer registration and login. Refresh-token rotation, logout, token revocation, rate limiting, and protected ticket routes are not yet implemented.
+
 ## Development principles
 
 - The browser communicates with the Go API; it never connects directly to PostgreSQL.
