@@ -9,7 +9,7 @@ import (
 
 var (
 	ErrEmailAlreadyExists = errors.New("user email already exists")
-	ErrUserNotFound = errors.New("user not found")
+	ErrUserNotFound       = errors.New("user not found")
 )
 
 type UserRepository interface {
