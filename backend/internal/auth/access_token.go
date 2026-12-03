@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -8,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 )
@@ -29,7 +31,7 @@ type AccessTokenClaims struct {
 	TokenID   string `json:"jti"`
 }
 
-type AccessTokenManager struct {
+type accessTokenHeader struct {\n\tAlgorithm string `json:"alg"`\n\tType string `json:"typ"`\n}\n\ntype AccessTokenManager struct {
 	key      []byte
 	issuer   string
 	audience string
@@ -96,7 +98,7 @@ func (m *AccessTokenManager) Validate(token string) (AccessTokenClaims, error) {
 		return AccessTokenClaims{}, ErrInvalidToken
 	}
 	var claims AccessTokenClaims
-	if json.Unmarshal(payload, &claims) != nil {
+	if decodeStrictJSONObject(payload, &claims) != nil {
 		return AccessTokenClaims{}, ErrInvalidToken
 	}
 	now := m.now().Unix()
@@ -104,4 +106,53 @@ func (m *AccessTokenManager) Validate(token string) (AccessTokenClaims, error) {
 		return AccessTokenClaims{}, ErrInvalidToken
 	}
 	return claims, nil
+}
+
+ 
+// decodeStrictJSONObject rejects non-object JSON, duplicate top-level keys,
+// unknown struct fields, and trailing JSON values. Token headers and claims
+// are deliberately flat objects, so duplicate top-level detection covers all
+// fields accepted by this token format.
+func decodeStrictJSONObject(data []byte, dst any) error {
+	scanner := json.NewDecoder(bytes.NewReader(data))
+	opening, err := scanner.Token()
+	if err != nil || opening != json.Delim('{') {
+		return ErrInvalidToken
+	}
+	seen := make(map[string]struct{})
+	for scanner.More() {
+		keyToken, err := scanner.Token()
+		if err != nil {
+			return ErrInvalidToken
+		}
+		key, ok := keyToken.(string)
+		if !ok {
+			return ErrInvalidToken
+		}
+		if _, exists := seen[key]; exists {
+			return ErrInvalidToken
+		}
+		seen[key] = struct{}{}
+		var value json.RawMessage
+		if err := scanner.Decode(&value); err != nil {
+			return ErrInvalidToken
+		}
+	}
+	closing, err := scanner.Token()
+	if err != nil || closing != json.Delim('}') {
+		return ErrInvalidToken
+	}
+	if _, err := scanner.Token(); err != io.EOF {
+		return ErrInvalidToken
+	}
+
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(dst); err != nil {
+		return ErrInvalidToken
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		return ErrInvalidToken
+	}
+	return nil
 }
