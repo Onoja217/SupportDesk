@@ -60,8 +60,9 @@ type loginRateLimiter struct {
 	attempts   map[string]loginAttemptWindow
 	limit      int
 	window     time.Duration
-	maxEntries int
-	now        func() time.Time
+	maxEntries    int
+	cleanupCounter uint64
+	now           func() time.Time
 }
 
 func newLoginRateLimiter(limit int, window time.Duration, maxEntries int, now func() time.Time) *loginRateLimiter {
@@ -101,13 +102,20 @@ func (l *loginRateLimiter) allow(remoteAddr string) (bool, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	for key, entry := range l.attempts {
-		if now.Sub(entry.started) >= l.window || now.Before(entry.started) {
-			delete(l.attempts, key)
+	l.cleanupCounter++
+	if l.cleanupCounter%64 == 0 || len(l.attempts) >= l.maxEntries {
+		for key, entry := range l.attempts {
+			if now.Sub(entry.started) >= l.window || now.Before(entry.started) {
+				delete(l.attempts, key)
+			}
 		}
 	}
 
 	entry, exists := l.attempts[host]
+	if exists && (now.Sub(entry.started) >= l.window || now.Before(entry.started)) {
+		delete(l.attempts, host)
+		exists = false
+	}
 	if !exists {
 		// Fail closed at capacity rather than allowing attacker-controlled IP
 		// churn to grow memory without bound.
