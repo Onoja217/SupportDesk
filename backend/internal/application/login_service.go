@@ -45,6 +45,8 @@ func (s *LoginService) Login(ctx context.Context, email, password string) (Login
 	user, err := s.repository.GetByEmail(ctx, email)
 	if err != nil {
 		if errors.Is(err, ports.ErrUserNotFound) {
+			// Match the expensive Argon2id work for existing users to reduce email enumeration by timing.
+			_ = s.verify(auth.DummyPasswordHash, password)
 			return LoginResult{}, ErrInvalidCredentials
 		}
 		return LoginResult{}, fmt.Errorf("load login user: %w", err)
