@@ -10,9 +10,9 @@ import (
 )
 
 var (
-	ErrForbidden          = errors.New("actor is not authorized for this ticket operation")
-	ErrInvalidActor       = errors.New("authenticated actor is invalid")
-	ErrInvalidTransition  = errors.New("ticket status transition is not allowed")
+	ErrForbidden           = errors.New("actor is not authorized for this ticket operation")
+	ErrInvalidActor        = errors.New("authenticated actor is invalid")
+	ErrInvalidTransition   = errors.New("ticket status transition is not allowed")
 	ErrTicketIDUnavailable = errors.New("ticket ID generator is unavailable")
 )
 
