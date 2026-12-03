@@ -43,6 +43,23 @@ func TestLoginRateLimiterBoundsTrackedClients(t *testing.T) {
 	}
 }
 
+func TestLoginRateLimiterReclaimsExpiredEntriesAtCapacity(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	limiter := newLoginRateLimiter(2, time.Minute, 1, func() time.Time { return now })
+
+	if allowed, _ := limiter.allow("192.0.2.1:1000"); !allowed {
+		t.Fatal("first client should be allowed")
+	}
+
+	now = now.Add(time.Minute)
+	if allowed, _ := limiter.allow("192.0.2.2:1000"); !allowed {
+		t.Fatal("new client should be allowed after expired entry is reclaimed")
+	}
+	if len(limiter.attempts) != 1 {
+		t.Fatalf("tracked clients = %d, want 1", len(limiter.attempts))
+	}
+}
+
 func TestLoginRateLimitMiddlewareReturns429AndIgnoresForwardedIP(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	limiter := newLoginRateLimiter(1, time.Minute, 10, time.Now)

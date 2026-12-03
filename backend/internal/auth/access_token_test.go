@@ -69,8 +69,10 @@ func TestAccessTokenRejectsDuplicateAndUnknownJSONFields(t *testing.T) {
 		claims string
 	}{
 		{"duplicate algorithm", `{"alg":"HS256","alg":"none","typ":"JWT"}`, validClaims},
+		{"case-variant algorithm", `{"alg":"HS256","ALG":"none","typ":"JWT"}`, validClaims},
 		{"unknown header field", `{"alg":"HS256","typ":"JWT","kid":"other"}`, validClaims},
 		{"duplicate subject", validHeader, strings.Replace(validClaims, `"sub":"user-123"`, `"sub":"user-123","sub":"attacker"`, 1)},
+		{"case-variant subject", validHeader, strings.Replace(validClaims, `"sub":"user-123"`, `"sub":"user-123","SUB":"attacker"`, 1)},
 		{"unknown claim", validHeader, strings.TrimSuffix(validClaims, "}") + `,"admin":true}`},
 	}
 	for _, test := range tests {

@@ -90,7 +90,7 @@ func (m *AccessTokenManager) Validate(token string) (AccessTokenClaims, error) {
 		return AccessTokenClaims{}, ErrInvalidToken
 	}
 	var header accessTokenHeader
-	if decodeStrictJSONObject(headerBytes, &header) != nil || header.Algorithm != "HS256" || header.Type != "JWT" {
+	if decodeStrictJSONObject(headerBytes, &header, "alg", "typ") != nil || header.Algorithm != "HS256" || header.Type != "JWT" {
 		return AccessTokenClaims{}, ErrInvalidToken
 	}
 	unsigned := parts[0] + "." + parts[1]
@@ -105,7 +105,7 @@ func (m *AccessTokenManager) Validate(token string) (AccessTokenClaims, error) {
 		return AccessTokenClaims{}, ErrInvalidToken
 	}
 	var claims AccessTokenClaims
-	if decodeStrictJSONObject(payload, &claims) != nil {
+	if decodeStrictJSONObject(payload, &claims, "sub", "role", "iss", "aud", "iat", "exp", "jti") != nil {
 		return AccessTokenClaims{}, ErrInvalidToken
 	}
 	now := m.now().Unix()
@@ -115,15 +115,19 @@ func (m *AccessTokenManager) Validate(token string) (AccessTokenClaims, error) {
 	return claims, nil
 }
 
-// decodeStrictJSONObject rejects non-object JSON, duplicate top-level keys,
-// unknown struct fields, and trailing JSON values. Token headers and claims
+// decodeStrictJSONObject rejects non-object JSON, keys outside the exact
+// case-sensitive allowlist, duplicate top-level keys, and trailing JSON values. Token headers and claims
 // are deliberately flat objects, so duplicate top-level detection covers all
 // fields accepted by this token format.
-func decodeStrictJSONObject(data []byte, dst any) error {
+func decodeStrictJSONObject(data []byte, dst any, allowedKeys ...string) error {
 	scanner := json.NewDecoder(bytes.NewReader(data))
 	opening, err := scanner.Token()
 	if err != nil || opening != json.Delim('{') {
 		return ErrInvalidToken
+	}
+	allowed := make(map[string]struct{}, len(allowedKeys))
+	for _, key := range allowedKeys {
+		allowed[key] = struct{}{}
 	}
 	seen := make(map[string]struct{})
 	for scanner.More() {
@@ -133,6 +137,9 @@ func decodeStrictJSONObject(data []byte, dst any) error {
 		}
 		key, ok := keyToken.(string)
 		if !ok {
+			return ErrInvalidToken
+		}
+		if _, ok := allowed[key]; !ok {
 			return ErrInvalidToken
 		}
 		if _, exists := seen[key]; exists {
