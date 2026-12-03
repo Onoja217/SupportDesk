@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -52,11 +53,59 @@ func TestLoginRateLimiterReclaimsExpiredEntriesAtCapacity(t *testing.T) {
 	}
 
 	now = now.Add(time.Minute)
+	for attempt := 0; attempt < 7; attempt++ {
+		if allowed, _ := limiter.allow("192.0.2.2:1000"); allowed {
+			t.Fatalf("attempt %d should remain fail-closed before the scheduled cleanup", attempt+1)
+		}
+	}
 	if allowed, _ := limiter.allow("192.0.2.2:1000"); !allowed {
-		t.Fatal("new client should be allowed after expired entry is reclaimed")
+		t.Fatal("new client should be allowed after the bounded expiry batch reclaims the entry")
 	}
 	if len(limiter.attempts) != 1 {
 		t.Fatalf("tracked clients = %d, want 1", len(limiter.attempts))
+	}
+}
+
+func TestLoginRateLimiterCleanupIsBoundedAtCapacity(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	const capacity = 130
+	limiter := newLoginRateLimiter(2, time.Minute, capacity, func() time.Time { return now })
+
+	for i := 0; i < capacity; i++ {
+		address := "192.0.2." + string(rune('A'+i%26)) + ":" + string(rune('1'+i/26))
+		// Use a unique host string while keeping the test independent of IP parsing.
+		address = "client-" + strconv.Itoa(i) + ":1234"
+		if allowed, _ := limiter.allow(address); !allowed {
+			t.Fatalf("client %d should be admitted below capacity", i)
+		}
+	}
+	if len(limiter.attempts) != capacity {
+		t.Fatalf("tracked clients = %d, want %d", len(limiter.attempts), capacity)
+	}
+
+	now = now.Add(time.Minute)
+	for attempt := 0; attempt < 5; attempt++ {
+		if allowed, _ := limiter.allow("new-client:1234"); allowed {
+			t.Fatal("new client should fail closed before the scheduled cleanup batch")
+		}
+	}
+	if allowed, _ := limiter.allow("new-client:1234"); allowed {
+		t.Fatal("new client should remain blocked while more than the cleanup budget is expired")
+	}
+	if got, want := len(limiter.attempts), capacity-loginCleanupBatch; got != want {
+		t.Fatalf("tracked clients after one cleanup = %d, want %d (one bounded batch)", got, want)
+	}
+
+	for attempt := 0; attempt < 7; attempt++ {
+		if allowed, _ := limiter.allow("new-client:1234"); allowed {
+			t.Fatal("new client should remain blocked until the next cleanup batch")
+		}
+	}
+	if allowed, _ := limiter.allow("new-client:1234"); !allowed {
+		t.Fatal("new client should be admitted after subsequent bounded batches reclaim expired entries")
+	}
+	if got, want := len(limiter.attempts), 3; got != want {
+		t.Fatalf("tracked clients after reclamation = %d, want %d", got, want)
 	}
 }
 
