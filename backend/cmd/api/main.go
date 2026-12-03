@@ -12,8 +12,11 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Onoja217/SupportDesk/backend/internal/application"
 	"github.com/Onoja217/SupportDesk/backend/internal/config"
 	"github.com/Onoja217/SupportDesk/backend/internal/httpapi"
+	"github.com/Onoja217/SupportDesk/backend/internal/identity"
+	"github.com/Onoja217/SupportDesk/backend/internal/postgres"
 )
 
 func main() {
@@ -42,13 +45,19 @@ func main() {
 	cancel()
 	defer pool.Close()
 
+	registration := application.NewRegistrationService(
+		postgres.NewUserRepository(pool),
+		application.HashRegistrationPassword,
+		identity.NewID,
+	)
+
 	server := &http.Server{
 		Addr: cfg.HTTPAddr,
-		Handler: httpapi.NewRouter(func() error {
+		Handler: httpapi.NewRouterWithRegistration(func() error {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
 			return pool.Ping(ctx)
-		}, logger),
+		}, registration, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
