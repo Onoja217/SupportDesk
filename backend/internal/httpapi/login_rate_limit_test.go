@@ -87,23 +87,38 @@ func TestLoginRateLimiterCleanupIsBoundedAtCapacity(t *testing.T) {
 			t.Fatal("new client should fail closed before the scheduled cleanup batch")
 		}
 	}
-	if allowed, _ := limiter.allow("new-client:1234"); allowed {
-		t.Fatal("new client should remain blocked while more than the cleanup budget is expired")
+	if allowed, _ := limiter.allow("new-client:1234"); !allowed {
+		t.Fatal("new client should be admitted after one bounded cleanup batch frees capacity")
 	}
-	if got, want := len(limiter.attempts), capacity-loginCleanupBatch; got != want {
-		t.Fatalf("tracked clients after one cleanup = %d, want %d (one bounded batch)", got, want)
+	if got, want := len(limiter.attempts), capacity-loginCleanupBatch+1; got != want {
+		t.Fatalf("tracked clients after one cleanup = %d, want %d", got, want)
+	}
+
+	if allowed, _ := limiter.allow("new-client:1234"); !allowed {
+		t.Fatal("second attempt from the admitted client should remain within its limit")
+	}
+	for attempt := 0; attempt < 6; attempt++ {
+		if allowed, _ := limiter.allow("new-client:1234"); allowed {
+			t.Fatal("client should be rate-limited after its configured attempts")
+		}
+	}
+	if allowed, _ := limiter.allow("new-client:1234"); allowed {
+		t.Fatal("existing client should remain rate-limited while the next bounded cleanup batch runs")
+	}
+	if got, want := len(limiter.attempts), 3; got != want {
+		t.Fatalf("tracked clients after second cleanup = %d, want %d", got, want)
 	}
 
 	for attempt := 0; attempt < 7; attempt++ {
 		if allowed, _ := limiter.allow("new-client:1234"); allowed {
-			t.Fatal("new client should remain blocked until the next cleanup batch")
+			t.Fatal("client should remain rate-limited before the next cleanup batch")
 		}
 	}
-	if allowed, _ := limiter.allow("new-client:1234"); !allowed {
-		t.Fatal("new client should be admitted after subsequent bounded batches reclaim expired entries")
+	if allowed, _ := limiter.allow("new-client:1234"); allowed {
+		t.Fatal("existing client should remain rate-limited after cleanup")
 	}
-	if got, want := len(limiter.attempts), 3; got != want {
-		t.Fatalf("tracked clients after reclamation = %d, want %d", got, want)
+	if got, want := len(limiter.attempts), 1; got != want {
+		t.Fatalf("tracked clients after all expired entries are reclaimed = %d, want %d", got, want)
 	}
 }
 
