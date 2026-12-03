@@ -14,12 +14,15 @@ import (
 var ErrInvalidCredentials = errors.New("invalid email or password")
 
 type PasswordVerifier func(encodedHash, password string) bool
-type AccessTokenIssuer interface { Issue(subject, role string) (string, error) }
+
+type AccessTokenIssuer interface {
+	Issue(subject, role string) (string, error)
+}
 
 type LoginService struct {
 	repository ports.UserRepository
-	verify PasswordVerifier
-	tokens AccessTokenIssuer
+	verify     PasswordVerifier
+	tokens     AccessTokenIssuer
 }
 
 func NewLoginService(repository ports.UserRepository, verify PasswordVerifier, tokens AccessTokenIssuer) *LoginService {
@@ -27,7 +30,7 @@ func NewLoginService(repository ports.UserRepository, verify PasswordVerifier, t
 }
 
 type LoginResult struct {
-	User domain.User
+	User        domain.User
 	AccessToken string
 }
 
@@ -41,13 +44,19 @@ func (s *LoginService) Login(ctx context.Context, email, password string) (Login
 	}
 	user, err := s.repository.GetByEmail(ctx, email)
 	if err != nil {
-		if errors.Is(err, ports.ErrUserNotFound) { return LoginResult{}, ErrInvalidCredentials }
+		if errors.Is(err, ports.ErrUserNotFound) {
+			return LoginResult{}, ErrInvalidCredentials
+		}
 		return LoginResult{}, fmt.Errorf("load login user: %w", err)
 	}
-	if !s.verify(user.PasswordHash, password) { return LoginResult{}, ErrInvalidCredentials }
+	if !s.verify(user.PasswordHash, password) {
+		return LoginResult{}, ErrInvalidCredentials
+	}
 	token, err := s.tokens.Issue(string(user.ID), string(user.Role))
-	if err != nil { return LoginResult{}, fmt.Errorf("issue access token: %w", err) }
-	return LoginResult{User:user, AccessToken:token}, nil
+	if err != nil {
+		return LoginResult{}, fmt.Errorf("issue access token: %w", err)
+	}
+	return LoginResult{User: user, AccessToken: token}, nil
 }
 
 func VerifyLoginPassword(encodedHash, password string) bool {
