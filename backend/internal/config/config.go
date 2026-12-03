@@ -7,17 +7,17 @@ import (
 )
 
 type Config struct {
-	Environment  string
-	HTTPAddr     string
-	DatabaseURL  string
+	Environment   string
+	HTTPAddr      string
+	DatabaseURL   string
 	JWTSigningKey string
 }
 
 func Load() (Config, error) {
 	cfg := Config{
-		Environment:  valueOrDefault("APP_ENV", "development"),
-		HTTPAddr:     valueOrDefault("HTTP_ADDR", ":8080"),
-		DatabaseURL:  strings.TrimSpace(os.Getenv("DATABASE_URL")),
+		Environment:   valueOrDefault("APP_ENV", "development"),
+		HTTPAddr:      valueOrDefault("HTTP_ADDR", ":8080"),
+		DatabaseURL:   strings.TrimSpace(os.Getenv("DATABASE_URL")),
 		JWTSigningKey: strings.TrimSpace(os.Getenv("JWT_SIGNING_KEY")),
 	}
 	if cfg.DatabaseURL == "" {
