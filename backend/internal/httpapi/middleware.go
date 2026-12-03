@@ -56,10 +56,10 @@ type loginAttemptWindow struct {
 }
 
 type loginRateLimiter struct {
-	mu         sync.Mutex
-	attempts   map[string]loginAttemptWindow
-	limit      int
-	window     time.Duration
+	mu             sync.Mutex
+	attempts       map[string]loginAttemptWindow
+	limit          int
+	window         time.Duration
 	maxEntries     int
 	cleanupCounter uint64
 	now            func() time.Time
