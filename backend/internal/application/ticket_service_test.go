@@ -9,11 +9,11 @@ import (
 )
 
 type ticketRepositoryStub struct {
-	tickets       map[domain.ID]domain.Ticket
-	created       domain.Ticket
+	tickets        map[domain.ID]domain.Ticket
+	created        domain.Ticket
 	listedCustomer domain.ID
-	listAllCalled bool
-	updated       domain.Ticket
+	listAllCalled  bool
+	updated        domain.Ticket
 }
 
 func (r *ticketRepositoryStub) Create(_ context.Context, ticket domain.Ticket) error {
