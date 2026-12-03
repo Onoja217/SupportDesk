@@ -1,6 +1,10 @@
 package auth
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -50,7 +54,6 @@ func TestAccessTokenRejectsWeakKeyAndExcessiveTTL(t *testing.T) {
 	}
 }
 
- 
 func TestAccessTokenRejectsDuplicateAndUnknownJSONFields(t *testing.T) {
 	key := []byte(strings.Repeat("s", 32))
 	manager, err := NewAccessTokenManager(key, "issuer", "audience", time.Minute)
