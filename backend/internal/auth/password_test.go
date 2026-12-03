@@ -69,7 +69,7 @@ func TestVerifyPasswordRejectsMalformedOrUnsupportedHashes(t *testing.T) {
 		{name: "unsupported parallelism", hash: "$argon2id$v=19$m=19456,t=2,p=2$c2FsdA$aGFzaA"},
 		{name: "invalid base64", hash: "$argon2id$v=19$m=19456,t=2,p=1$not-base64$not-base64"},
 		{name: "wrong salt length", hash: "$argon2id$v=19$m=19456,t=2,p=1$" + strings.Repeat("A", 20) + "$" + strings.Repeat("A", 43)},
-		{name: "wrong key length", hash: "$argon2id$v=19$m=19456,t=2,p=1$" + strings.Repeat("A", 22) + "$" + strings.Repeat("A", 44)},
+		{name: "wrong key length", hash: "$argon2id$v=19$m=19456,t=2,p=1$" + strings.Repeat("A", 22) + "$" + strings.Repeat("A", 42)},
 		{name: "oversized encoded hash", hash: strings.Repeat("A", maxEncodedPasswordHashBytes+1)},
 	}
 
