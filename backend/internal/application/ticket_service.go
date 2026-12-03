@@ -65,6 +65,9 @@ func (s *TicketService) GetForActor(ctx context.Context, actor domain.User, tick
 	if !validActor(actor) {
 		return domain.Ticket{}, ErrInvalidActor
 	}
+	if actor.Role != domain.RoleCustomer && actor.Role != domain.RoleAdmin {
+		return domain.Ticket{}, ErrForbidden
+	}
 	ticket, err := s.repository.GetByID(ctx, ticketID)
 	if err != nil {
 		return domain.Ticket{}, err
@@ -74,10 +77,6 @@ func (s *TicketService) GetForActor(ctx context.Context, actor domain.User, tick
 			return domain.Ticket{}, ErrForbidden
 		}
 		return ticket, nil
-	}
-	// Agent access stays closed until ticket assignment and team-scoping rules exist.
-	if actor.Role != domain.RoleAdmin {
-		return domain.Ticket{}, ErrForbidden
 	}
 	return ticket, nil
 }
