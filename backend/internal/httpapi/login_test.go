@@ -80,6 +80,9 @@ func TestLoginHandlerRejectsInvalidJSONAndOversizedBody(t *testing.T) {
 		{"unknown field", `{"email":"a@example.com","password":"long-password","role":"admin"}`, http.StatusBadRequest},
 		{"trailing JSON", `{"email":"a@example.com","password":"long-password"} {}`, http.StatusBadRequest},
 		{"missing password", `{"email":"a@example.com"}`, http.StatusBadRequest},
+		{"duplicate email", `{"email":"first@example.com","email":"second@example.com","password":"long-password"}`, http.StatusBadRequest},
+		{"case-variant email", `{"email":"first@example.com","EMAIL":"second@example.com","password":"long-password"}`, http.StatusBadRequest},
+		{"case-variant password", `{"email":"a@example.com","password":"first-password","PASSWORD":"second-password"}`, http.StatusBadRequest},
 		{"oversized body", `{"email":"a@example.com","password":"` + strings.Repeat("x", maxLoginBodyBytes) + `"}`, http.StatusRequestEntityTooLarge},
 	}
 	for _, test := range tests {
