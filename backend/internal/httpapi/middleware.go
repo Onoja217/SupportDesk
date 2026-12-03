@@ -70,6 +70,7 @@ type loginRateLimiter struct {
 	window         time.Duration
 	maxEntries     int
 	cleanupCounter uint64
+	cleanupPending bool
 	now            func() time.Time
 }
 
@@ -98,19 +99,25 @@ func newLoginRateLimiter(limit int, window time.Duration, maxEntries int, now fu
 
 // cleanupExpired removes at most budget entries from the oldest end of the
 // insertion-ordered list. It avoids scanning the entire client map under load.
-func (l *loginRateLimiter) cleanupExpired(now time.Time, budget int) {
+func (l *loginRateLimiter) cleanupExpired(now time.Time, budget int) bool {
 	for scanned := 0; scanned < budget; scanned++ {
 		element := l.expiryOrder.Front()
 		if element == nil {
-			return
+			return false
 		}
 		entry := element.Value.(loginRateLimitEntry)
 		if now.Sub(entry.attempt.started) < l.window {
-			return
+			return false
 		}
 		delete(l.attempts, entry.host)
 		l.expiryOrder.Remove(element)
 	}
+	front := l.expiryOrder.Front()
+	if front == nil {
+		return false
+	}
+	entry := front.Value.(loginRateLimitEntry)
+	return now.Sub(entry.attempt.started) >= l.window
 }
 
 // allow uses RemoteAddr rather than forwarded headers. Forwarded client IPs are
@@ -131,8 +138,8 @@ func (l *loginRateLimiter) allow(remoteAddr string) (bool, time.Duration) {
 	l.cleanupCounter++
 	// Run a small expiry batch periodically. When the table is full, run the
 	// same bounded batch more frequently, but never on every request.
-	if l.cleanupCounter%64 == 0 || (len(l.attempts) >= l.maxEntries && l.cleanupCounter%8 == 0) {
-		l.cleanupExpired(now, loginCleanupBatch)
+	if l.cleanupCounter%64 == 0 || ((len(l.attempts) >= l.maxEntries || l.cleanupPending) && l.cleanupCounter%8 == 0) {
+		l.cleanupPending = l.cleanupExpired(now, loginCleanupBatch)
 	}
 
 	element, exists := l.attempts[host]
